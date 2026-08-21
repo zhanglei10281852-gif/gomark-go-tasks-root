@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/zhanglei10281852-gif/agent-tool-governance-go/internal/clock"
@@ -85,16 +86,28 @@ func (w *Worker) processJob(ctx context.Context, tx repository.Tx, job domain.Ou
 		return err
 	}
 	switch job.Kind {
-	case "execution_request_submitted", "policy_incident_review":
+	case "execution_request_submitted":
 		if len(job.Payload) == 0 {
 			return fmt.Errorf("decode %s job: payload is required", job.Kind)
 		}
-		var marker string
-		if err := json.Unmarshal(job.Payload, &marker); err != nil {
+		var run domain.ExecutionRequest
+		if err := json.Unmarshal(job.Payload, &run); err != nil {
 			return fmt.Errorf("decode %s job: %w", job.Kind, err)
 		}
-		if marker == "" {
-			return fmt.Errorf("decode %s job: marker is required", job.Kind)
+		if strings.TrimSpace(run.ID) == "" {
+			return fmt.Errorf("decode %s job: execution request id is required", job.Kind)
+		}
+		return nil
+	case "policy_incident_review":
+		if len(job.Payload) == 0 {
+			return fmt.Errorf("decode %s job: payload is required", job.Kind)
+		}
+		var incidentID string
+		if err := json.Unmarshal(job.Payload, &incidentID); err != nil {
+			return fmt.Errorf("decode %s job: %w", job.Kind, err)
+		}
+		if strings.TrimSpace(incidentID) == "" {
+			return fmt.Errorf("decode %s job: policy incident id is required", job.Kind)
 		}
 		return nil
 	default:

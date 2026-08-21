@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -81,7 +82,10 @@ func (s *ReceiptService) RecordReceipt(ctx context.Context, input RecordReceiptI
 				}
 			}
 		}
-		payload := []byte(active.ID)
+		payload, err := json.Marshal(active.ID)
+		if err != nil {
+			return fmt.Errorf("encode policy incident id: %w", err)
+		}
 		if err := tx.InsertJob(ctx, domain.OutboxJob{ID: identity.New("job"), Kind: "policy_incident_review", AggregateID: active.ID, Payload: payload, Status: domain.JobPending, MaxAttempts: 5, AvailableAt: now, CreatedAt: now, UpdatedAt: now}); err != nil {
 			return err
 		}
