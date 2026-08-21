@@ -82,7 +82,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			writeError(w, r, err)
 			return
 		}
-		authenticated := requestmeta.AuthenticatedContext(principal)
+		authenticated := requestmeta.AuthenticatedContext(r.Context(), principal)
 		next.ServeHTTP(w, r.WithContext(authenticated))
 	})
 }

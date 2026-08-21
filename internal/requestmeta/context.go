@@ -22,12 +22,21 @@ func RequestID(ctx context.Context) string {
 	return value
 }
 
-func AuthenticatedContext(principal domain.Principal) context.Context {
-	ctx := context.Background()
-	ctx = context.WithValue(ctx, requestIDKey, "")
+// AuthenticatedContext attaches the authenticated principal to ctx while
+// preserving the request ID and cancellation signal already carried by ctx
+// (for example the X-Request-ID stamped by the request middleware and the
+// request's Done channel). It must never derive from context.Background,
+// because that severs the context chain and drops both pieces of metadata
+// downstream handlers and the storage layer rely on.
+func AuthenticatedContext(ctx context.Context, principal domain.Principal) context.Context {
+	if requestID := RequestID(ctx); requestID == "" {
+		ctx = WithRequestID(ctx, "")
+	}
 	return context.WithValue(ctx, principalKey, principal)
 }
 
+// WithPrincipal attaches the authenticated principal to ctx while preserving
+// the request ID and cancellation signal already carried by ctx.
 func WithPrincipal(ctx context.Context, principal domain.Principal) context.Context {
 	return context.WithValue(ctx, principalKey, principal)
 }
