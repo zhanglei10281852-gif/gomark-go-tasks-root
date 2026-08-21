@@ -36,18 +36,10 @@ func (s *QueryService) ExecutionRequest(ctx context.Context, id string) (domain.
 		if err != nil {
 			return err
 		}
-		items, err = reader.ListExecutionRequestInputs(ctx, executionRequestInputKey(run))
+		items, err = reader.ListExecutionRequestInputs(ctx, run.ID)
 		return err
 	})
 	return run, items, err
-}
-
-func executionRequestInputKey(run domain.ExecutionRequest) string {
-	key := run.ID
-	if run.WorkspaceID != "" {
-		key = run.WorkspaceID
-	}
-	return key
 }
 
 func (s *QueryService) ExecutionRequests(ctx context.Context, filter repository.ExecutionRequestFilter) (repository.ExecutionRequestPage, error) {
