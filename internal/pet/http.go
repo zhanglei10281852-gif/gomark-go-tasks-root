@@ -158,7 +158,11 @@ func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
 		}
 		h.finish(w, err, nil)
 	case r.Method == "PUT" && path == "user/reset-password":
-		h.finish(w, h.service.ResetPassword(r.Context(), p, queryInt64(r, "userId"), r.URL.Query().Get("newPassword")), nil)
+		userID, err := queryInt64(r, "userId")
+		if err == nil {
+			err = h.service.ResetPassword(r.Context(), p, userID, r.URL.Query().Get("newPassword"))
+		}
+		h.finish(w, err, nil)
 	case r.Method == "POST" && path == "pet/add":
 		var input Pet
 		err := decode(r, &input)
@@ -177,7 +181,12 @@ func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
 		data, err := h.service.MyPets(r.Context(), p)
 		h.finish(w, err, data)
 	case r.Method == "GET" && path == "pet/list":
-		data, err := h.service.ListPets(r.Context(), p, queryInt(r, "pageNum"), queryInt(r, "pageSize"), r.URL.Query().Get("petName"), r.URL.Query().Get("petType"), queryInt64(r, "ownerId"))
+		ownerID, err := queryInt64(r, "ownerId")
+		if err != nil {
+			h.finish(w, err, nil)
+			return
+		}
+		data, err := h.service.ListPets(r.Context(), p, queryInt(r, "pageNum"), queryInt(r, "pageSize"), r.URL.Query().Get("petName"), r.URL.Query().Get("petType"), ownerID)
 		h.finish(w, err, data)
 	case strings.HasPrefix(path, "pet/"):
 		id, err := pathID(path)
@@ -208,7 +217,11 @@ func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
 		}
 		h.finish(w, err, input)
 	case r.Method == "PUT" && path == "room/status":
-		h.finish(w, h.service.UpdateRoomStatus(r.Context(), p, queryInt64(r, "roomId"), r.URL.Query().Get("status")), nil)
+		roomID, err := queryInt64(r, "roomId")
+		if err == nil {
+			err = h.service.UpdateRoomStatus(r.Context(), p, roomID, r.URL.Query().Get("status"))
+		}
+		h.finish(w, err, nil)
 	case r.Method == "GET" && path == "room/available":
 		data, err := h.service.AvailableRooms(r.Context(), p, r.URL.Query().Get("roomType"))
 		h.finish(w, err, data)
@@ -252,7 +265,11 @@ func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "GET" && path == "service/list":
 		var status *int
 		if raw := r.URL.Query().Get("status"); raw != "" {
-			value, _ := strconv.Atoi(raw)
+			value, err := strconv.Atoi(raw)
+			if err != nil {
+				h.finish(w, fmt.Errorf("%w: status must be an integer", ErrValidation), nil)
+				return
+			}
 			status = &value
 		}
 		data, err := h.service.ListServiceItems(r.Context(), p, queryInt(r, "pageNum"), queryInt(r, "pageSize"), r.URL.Query().Get("serviceName"), status)
@@ -280,12 +297,21 @@ func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
 		}
 		h.finish(w, err, data)
 	case r.Method == "PUT" && path == "order/status":
-		h.finish(w, h.service.UpdateOrderStatus(r.Context(), p, queryInt64(r, "orderId"), r.URL.Query().Get("status")), nil)
+		orderID, err := queryInt64(r, "orderId")
+		if err == nil {
+			err = h.service.UpdateOrderStatus(r.Context(), p, orderID, r.URL.Query().Get("status"))
+		}
+		h.finish(w, err, nil)
 	case r.Method == "GET" && path == "order/statistics":
 		data, err := h.service.OrderStatistics(r.Context(), p)
 		h.finish(w, err, data)
 	case r.Method == "GET" && (path == "order/list" || path == "order/my"):
-		data, err := h.service.ListOrders(r.Context(), p, queryInt(r, "pageNum"), queryInt(r, "pageSize"), r.URL.Query().Get("orderNo"), r.URL.Query().Get("petName"), r.URL.Query().Get("username"), r.URL.Query().Get("status"), queryInt64(r, "userId"))
+		userID, err := queryInt64(r, "userId")
+		if err != nil {
+			h.finish(w, err, nil)
+			return
+		}
+		data, err := h.service.ListOrders(r.Context(), p, queryInt(r, "pageNum"), queryInt(r, "pageSize"), r.URL.Query().Get("orderNo"), r.URL.Query().Get("petName"), r.URL.Query().Get("username"), r.URL.Query().Get("status"), userID)
 		h.finish(w, err, data)
 	case strings.HasPrefix(path, "order/"):
 		id, err := pathID(path)
@@ -324,7 +350,17 @@ func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
 		data, err := h.service.RecordsByOrder(r.Context(), p, id)
 		h.finish(w, err, data)
 	case r.Method == "GET" && path == "record/list":
-		data, err := h.service.ListRecords(r.Context(), p, queryInt(r, "pageNum"), queryInt(r, "pageSize"), queryInt64(r, "orderId"), queryInt64(r, "userId"), r.URL.Query().Get("startDate"), r.URL.Query().Get("endDate"))
+		orderID, err := queryInt64(r, "orderId")
+		if err != nil {
+			h.finish(w, err, nil)
+			return
+		}
+		userID, err := queryInt64(r, "userId")
+		if err != nil {
+			h.finish(w, err, nil)
+			return
+		}
+		data, err := h.service.ListRecords(r.Context(), p, queryInt(r, "pageNum"), queryInt(r, "pageSize"), orderID, userID, r.URL.Query().Get("startDate"), r.URL.Query().Get("endDate"))
 		h.finish(w, err, data)
 	case strings.HasPrefix(path, "record/"):
 		id, err := pathID(path)
@@ -389,15 +425,22 @@ func queryInt(r *http.Request, key string) int {
 	value, _ := strconv.Atoi(r.URL.Query().Get(key))
 	return value
 }
-func queryInt64(r *http.Request, key string) int64 {
-	value, _ := strconv.ParseInt(r.URL.Query().Get(key), 10, 64)
-	return value
+func queryInt64(r *http.Request, key string) (int64, error) {
+	raw := r.URL.Query().Get(key)
+	if raw == "" {
+		return 0, nil
+	}
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value < 0 {
+		return 0, fmt.Errorf("%w: %s must be a non-negative integer", ErrValidation, key)
+	}
+	return value, nil
 }
 func pathID(path string) (int64, error) {
 	value := path[strings.LastIndex(path, "/")+1:]
-	id, _ := strconv.ParseInt(value, 10, 64)
-	if id < 0 {
-		id = 0
+	id, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, fmt.Errorf("%w: resource id must be a positive integer", ErrValidation)
 	}
 	return id, nil
 }
