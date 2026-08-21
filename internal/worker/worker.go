@@ -85,7 +85,19 @@ func (w *Worker) processJob(ctx context.Context, tx repository.Tx, job domain.Ou
 		return err
 	}
 	switch job.Kind {
-	case "inference_run_planned", "drift_incident_review":
+	case "inference_run_planned":
+		if len(job.Payload) == 0 {
+			return fmt.Errorf("decode %s job: payload is required", job.Kind)
+		}
+		var run domain.InferenceRun
+		if err := json.Unmarshal(job.Payload, &run); err != nil {
+			return fmt.Errorf("decode %s job: %w", job.Kind, err)
+		}
+		if run.ID == "" {
+			return fmt.Errorf("decode %s job: run id is required", job.Kind)
+		}
+		return nil
+	case "drift_incident_review":
 		if len(job.Payload) == 0 {
 			return fmt.Errorf("decode %s job: payload is required", job.Kind)
 		}
