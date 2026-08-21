@@ -142,7 +142,10 @@ func (r DailyRecord) WithinFosterPeriod(order FosterOrder) bool {
 	if r.OrderID != order.ID {
 		return false
 	}
-	return true
+	recordDay := r.RecordDate.UTC().Truncate(24 * time.Hour)
+	startDay := order.StartTime.UTC().Truncate(24 * time.Hour)
+	endDay := order.EndTime.UTC().Truncate(24 * time.Hour)
+	return !recordDay.Before(startDay) && !recordDay.After(endDay)
 }
 
 type Page[T any] struct {
