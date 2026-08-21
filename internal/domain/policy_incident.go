@@ -56,14 +56,6 @@ func (s PolicyIncidentStatus) IsOpen() bool {
 	return s == PolicyIncidentOpen || s == PolicyIncidentReviewing
 }
 
-func (r ExecutionReceipt) AggregationSample() ExecutionReceipt {
-	sample := r
-	if !sample.ReceivedAt.IsZero() {
-		sample.RecordedAt = sample.ReceivedAt
-	}
-	return sample
-}
-
 func (r ExecutionReceipt) Validate() error {
 	if strings.TrimSpace(r.ExecutionRequestID) == "" || strings.TrimSpace(r.SignalKey) == "" {
 		return FieldError{Field: "receipt", Message: "run and metric key are required"}

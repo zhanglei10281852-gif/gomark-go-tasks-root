@@ -56,13 +56,13 @@ func (s *ReceiptService) RecordReceipt(ctx context.Context, input RecordReceiptI
 		}
 		if errors.Is(err, domain.ErrNotFound) {
 			active = domain.PolicyIncident{ID: identity.New("drift"), ExecutionRequestID: run.ID, Status: domain.PolicyIncidentOpen, ReviewDueAt: now.Add(workspace.ReviewDeadline), Version: 1, CreatedAt: now, UpdatedAt: now}
-			active.Include(receipt.AggregationSample(), now)
+			active.Include(receipt, now)
 			if err := tx.InsertPolicyIncident(ctx, active); err != nil {
 				return err
 			}
 		} else {
 			before := active.Version
-			active.Include(receipt.AggregationSample(), now)
+			active.Include(receipt, now)
 			if err := tx.UpdatePolicyIncident(ctx, active, before); err != nil {
 				return err
 			}
