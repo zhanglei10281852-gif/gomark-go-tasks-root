@@ -14,8 +14,32 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
+
+// sqliteConstraintUnique is the extended SQLite result code for a UNIQUE
+// constraint violation (SQLITE_CONSTRAINT_UNIQUE); sqliteConstraint is the
+// primary constraint code (SQLITE_CONSTRAINT). modernc.org/sqlite surfaces
+// them through Error.Code, so we match against the concrete error type and
+// keep a message fallback for other SQLite drivers.
+const sqliteConstraintUnique = 2067
+const sqliteConstraint = 19
+
+// isUniqueViolation reports whether err is a SQLite UNIQUE constraint failure.
+// It inspects the driver's concrete Error type when available and otherwise
+// falls back to the well-known substring so other SQLite drivers still work.
+func isUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	if sqliteErr, ok := err.(*sqlite.Error); ok {
+		if code := sqliteErr.Code(); code == sqliteConstraintUnique || code == sqliteConstraint {
+			return true
+		}
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "unique")
+}
 
 type Store struct{ db *sql.DB }
 
