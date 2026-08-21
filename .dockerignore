@@ -1,0 +1,8 @@
+.git
+.idea
+.vscode
+data
+frontend-admin/node_modules
+frontend-admin/dist
+*.log
+*.server.job
